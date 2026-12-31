@@ -39,7 +39,6 @@
 #include "mlir/Pass/Pass.h"
 #include "llvm/ADT/DenseMap.h"
 #include "llvm/ADT/EquivalenceClasses.h"
-#include "llvm/ADT/PostOrderIterator.h"
 
 #define DEBUG_TYPE "check-comb-loops"
 
@@ -729,18 +728,21 @@ public:
     auto &instanceGraph = getAnalysis<InstanceGraph>();
     DenseMap<FModuleLike, DrivenBysMapType> modulePortPaths;
 
-    // Traverse modules in a post order to make sure the combinational paths
-    // between IOs of a module have been detected and recorded in
-    // `modulePortPaths` before we handle its parent modules.
-    for (auto *igNode : llvm::post_order<InstanceGraph *>(&instanceGraph)) {
-      if (auto module = dyn_cast<FModuleOp>(*igNode->getModule())) {
-        DiscoverLoops rdf(module, instanceGraph, modulePortPaths,
-                          modulePortPaths[module]);
-        if (rdf.processModule().failed()) {
-          return signalPassFailure();
-        }
-      }
-    }
+    // Traverse all modules in post order (not just those reachable from the
+    // main circuit module) to make sure the combinational paths between IOs of
+    // a module have been detected and recorded in `modulePortPaths` before we
+    // handle its parent modules.
+    auto result = instanceGraph.walkPostOrder(
+        [&](InstanceGraphNode &igNode) -> LogicalResult {
+          if (auto module = dyn_cast<FModuleOp>(*igNode.getModule())) {
+            DiscoverLoops rdf(module, instanceGraph, modulePortPaths,
+                              modulePortPaths[module]);
+            return rdf.processModule();
+          }
+          return success();
+        });
+    if (failed(result))
+      return signalPassFailure();
     markAllAnalysesPreserved();
   }
 };

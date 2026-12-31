@@ -1236,3 +1236,57 @@ firrtl.circuit "InstanceChoiceLoopAlt" {
     firrtl.matchingconnect %y, %inst_out : !firrtl.uint<8>
   }
 }
+
+// -----
+
+// Detect combinational loop in a second public module not reachable from the
+// circuit's main module (issue #7435).
+firrtl.circuit "Foo" {
+  firrtl.module @Foo() {
+  }
+  // expected-error @below {{detected combinational cycle in a FIRRTL module, sample path: Bar.{w <- w}}}
+  firrtl.module @Bar(out %o: !firrtl.uint<8>) {
+    %w = firrtl.wire : !firrtl.uint<8>
+    firrtl.matchingconnect %w, %w : !firrtl.uint<8>
+    firrtl.matchingconnect %o, %w : !firrtl.uint<8>
+  }
+}
+
+// -----
+
+// Detect cross-module combinational loop under a second public module, ensuring
+// post-order traversal covers secondary top-level roots.
+firrtl.circuit "Foo" {
+  firrtl.module @Foo() {
+  }
+  firrtl.module private @Thru(in %in: !firrtl.uint<1>, out %out: !firrtl.uint<1>) {
+    firrtl.matchingconnect %out, %in : !firrtl.uint<1>
+  }
+  // expected-error @below {{detected combinational cycle in a FIRRTL module, sample path: Bar.{thru.in <- w <- thru.out <- thru.in}}}
+  firrtl.module @Bar(out %o: !firrtl.uint<1>) {
+    %w = firrtl.wire : !firrtl.uint<1>
+    %thru_in, %thru_out = firrtl.instance thru @Thru(in in: !firrtl.uint<1>, out out: !firrtl.uint<1>)
+    firrtl.matchingconnect %thru_in, %w : !firrtl.uint<1>
+    firrtl.matchingconnect %w, %thru_out : !firrtl.uint<1>
+    firrtl.matchingconnect %o, %w : !firrtl.uint<1>
+  }
+}
+
+// -----
+
+// Detect combinational loop in a private module only reachable from a second
+// public module.
+firrtl.circuit "Foo" {
+  firrtl.module @Foo() {
+  }
+  // expected-error @below {{detected combinational cycle in a FIRRTL module, sample path: Sub.{w <- w}}}
+  firrtl.module private @Sub(out %o: !firrtl.uint<1>) {
+    %w = firrtl.wire : !firrtl.uint<1>
+    firrtl.matchingconnect %w, %w : !firrtl.uint<1>
+    firrtl.matchingconnect %o, %w : !firrtl.uint<1>
+  }
+  firrtl.module @Bar(out %o: !firrtl.uint<1>) {
+    %sub_o = firrtl.instance sub @Sub(out o: !firrtl.uint<1>)
+    firrtl.matchingconnect %o, %sub_o : !firrtl.uint<1>
+  }
+}
