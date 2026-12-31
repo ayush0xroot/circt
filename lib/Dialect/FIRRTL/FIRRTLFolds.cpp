@@ -3692,6 +3692,8 @@ struct FoldRegMems : public mlir::OpRewritePattern<MemOp> {
 
       std::reverse(chunks.begin(), chunks.end());
       masked = rewriter.createOrFold<CatPrimOp>(loc, chunks);
+      next = rewriter.createOrFold<BitCastOp>(next.getLoc(), masked.getType(),
+                                              next);
       next = MuxPrimOp::create(rewriter, next.getLoc(), en, masked, next);
     }
     Value typedNext = rewriter.createOrFold<BitCastOp>(next.getLoc(), ty, next);

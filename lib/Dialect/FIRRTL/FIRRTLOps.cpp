@@ -6061,7 +6061,12 @@ static FIRRTLBaseType inferMuxReturnType(FIRRTLBaseType high,
     return isConstCondition ? low : low.getAllConstDroppedType();
 
   // The base types need to be equivalent.
-  if (high.getTypeID() != low.getTypeID())
+  auto getConcreteTypeID = [](mlir::Type type) {
+    while (auto alias = dyn_cast<BaseTypeAliasType>(type))
+      type = alias.getInnerType();
+    return type.getTypeID();
+  };
+  if (getConcreteTypeID(high) != getConcreteTypeID(low))
     return emitInferRetTypeError<FIRRTLBaseType>(
         loc, "incompatible mux operand types, true value type: ", high,
         ", false value type: ", low);

@@ -2511,3 +2511,94 @@ circuit RegistryNonReferenceElement:
     input items: Registry<AnyRef>
     ; expected-error @+1 {{registry_insert element type does not match registry element type}}
     registry_insert items, Integer(1)
+
+;// -----
+
+FIRRTL version 4.1.0
+circuit MuxVectorVsUInt:
+  public module MuxVectorVsUInt:
+    input sel : UInt<1>
+    input a : UInt<8>[1]
+    input b : UInt<8>
+    output o : UInt<8>
+    ; expected-error @+1 {{incompatible mux operand types, true value type: '!firrtl.vector<uint<8>, 1>', false value type: '!firrtl.uint<8>'}}
+    connect o, mux(sel, a, b)
+
+;// -----
+
+FIRRTL version 4.1.0
+circuit MuxUIntVsSInt:
+  public module MuxUIntVsSInt:
+    input sel : UInt<1>
+    input a : UInt<8>
+    input b : SInt<8>
+    output o : UInt<8>
+    ; expected-error @+1 {{incompatible mux operand types, true value type: '!firrtl.uint<8>', false value type: '!firrtl.sint<8>'}}
+    connect o, mux(sel, a, b)
+
+;// -----
+
+FIRRTL version 4.1.0
+circuit MuxClockVsUInt:
+  public module MuxClockVsUInt:
+    input sel : UInt<1>
+    input a : Clock
+    input b : UInt<8>
+    output o : UInt<8>
+    ; expected-error @+1 {{incompatible mux operand types, true value type: '!firrtl.clock', false value type: '!firrtl.uint<8>'}}
+    connect o, mux(sel, a, b)
+
+;// -----
+
+FIRRTL version 4.1.0
+circuit MuxBundleVsUInt:
+  public module MuxBundleVsUInt:
+    input sel : UInt<1>
+    input a : {x : UInt<8>}
+    input b : UInt<8>
+    output o : UInt<8>
+    ; expected-error @+1 {{incompatible mux operand types, true value type: '!firrtl.bundle<x: uint<8>>', false value type: '!firrtl.uint<8>'}}
+    connect o, mux(sel, a, b)
+
+;// -----
+
+FIRRTL version 4.1.0
+circuit MuxAliasVectorVsUInt:
+  type A = UInt<8>[1]
+  type B = UInt<8>
+  public module MuxAliasVectorVsUInt:
+    input sel : UInt<1>
+    input a : A
+    input b : B
+    output o : B
+    ; expected-error @+1 {{incompatible mux operand types, true value type: '!firrtl.alias<A, vector<uint<8>, 1>>', false value type: '!firrtl.alias<B, uint<8>>'}}
+    connect o, mux(sel, a, b)
+
+;// -----
+
+FIRRTL version 4.1.0
+circuit MuxAliasUIntVsSInt:
+  type A = UInt<8>
+  type B = SInt<8>
+  public module MuxAliasUIntVsSInt:
+    input sel : UInt<1>
+    input a : A
+    input b : B
+    output o : A
+    ; expected-error @+1 {{incompatible mux operand types, true value type: '!firrtl.alias<A, uint<8>>', false value type: '!firrtl.alias<B, sint<8>>'}}
+    connect o, mux(sel, a, b)
+
+;// -----
+
+FIRRTL version 4.1.0
+circuit MuxNestedAliasMismatch:
+  type A = UInt<8>[1]
+  type C = A
+  type B = UInt<8>
+  public module MuxNestedAliasMismatch:
+    input sel : UInt<1>
+    input a : C
+    input b : B
+    output o : B
+    ; expected-error @+1 {{incompatible mux operand types, true value type: '!firrtl.alias<C, alias<A, vector<uint<8>, 1>>>', false value type: '!firrtl.alias<B, uint<8>>'}}
+    connect o, mux(sel, a, b)
